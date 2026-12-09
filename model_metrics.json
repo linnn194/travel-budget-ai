@@ -1,0 +1,55 @@
+{
+  "dataset": "2025 국민여행조사 원자료(해외여행)",
+  "valid_trip_rows": 2296,
+  "unique_survey_respondents": 2295,
+  "features": [
+    "숙박 박수",
+    "경비 포함 인원수",
+    "방문 국가",
+    "연령 구간",
+    "가구 월소득 구간",
+    "거주 지역"
+  ],
+  "excluded_from_features": [
+    "응답자 ID",
+    "성별",
+    "개별 응답 내용"
+  ],
+  "target": "1인당 경비(원)",
+  "split": {
+    "method": "GroupShuffleSplit by respondent",
+    "test_size": 0.2,
+    "random_state": 42,
+    "train_rows": 1836,
+    "test_rows": 460
+  },
+  "selected_model": "랜덤 포레스트",
+  "metrics": [
+    {
+      "model": "평균 기준 예측기",
+      "mae_won": 614448.239478545,
+      "rmse_won": 1068632.5211055027,
+      "r2": -0.005140454230363689
+    },
+    {
+      "model": "선형 회귀",
+      "mae_won": 453752.46514405386,
+      "rmse_won": 733267.8357322781,
+      "r2": 0.5267449575999859
+    },
+    {
+      "model": "의사결정나무",
+      "mae_won": 479171.7093517591,
+      "rmse_won": 772781.3431546404,
+      "r2": 0.4743662577146004
+    },
+    {
+      "model": "랜덤 포레스트",
+      "mae_won": 441782.2564327957,
+      "rmse_won": 706810.1723121583,
+      "r2": 0.5602806659935047
+    }
+  ],
+  "saved_pipeline": "models/travel_cost_pipeline.joblib",
+  "note": "One held-out group split; survey weights are not applied. Results are estimates, not causal effects."
+}

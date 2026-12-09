@@ -12,15 +12,21 @@ from sklearn.ensemble import RandomForestRegressor
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LinearRegression
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
-from sklearn.model_selection import GroupShuffleSplit
+from sklearn.model_selection import GroupKFold, GroupShuffleSplit, RandomizedSearchCV, cross_val_score
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 from sklearn.tree import DecisionTreeRegressor
 
 
 ROOT = Path(__file__).resolve().parent
-DEFAULT_DATA = Path.home() / "Downloads" / "2025년_국민여행조사_원자료(해외여행)" / "2025년 국민여행조사 원자료(해외여행).SAV"
-DATA_PATH = Path(os.environ.get("TRAVEL_SAV_PATH", DEFAULT_DATA))
+DATA_FILENAME = "2025년 국민여행조사 원자료(해외여행).SAV"
+DATA_CANDIDATES = [
+    ROOT / "data" / "raw" / DATA_FILENAME,
+    Path.home() / "Downloads" / "2025년_국민여행조사_원자료(해외여행)" / DATA_FILENAME,
+]
+DATA_PATH = Path(os.environ["TRAVEL_SAV_PATH"]) if os.environ.get("TRAVEL_SAV_PATH") else next(
+    (path for path in DATA_CANDIDATES if path.exists()), DATA_CANDIDATES[0]
+)
 MODEL_DIR = ROOT / "models"
 MODEL_PATH = MODEL_DIR / "travel_cost_pipeline.joblib"
 METRICS_PATH = ROOT / "model_metrics.json"
@@ -35,7 +41,7 @@ def read_trip_data(path):
     columns = ["ID", "BAGE", "BINC1", "BARA"]
     for i in range(1, 4):
         columns.extend([f"O_TRA{i}_{name}" for name in ("S_Day", "NUM", "ONE_COST")])
-    columns.extend(f"해외_방문국가{i}" for i in range(1, 6))
+        columns.append(f"O_TRA{i}_1_Code")
     raw, meta = pyreadstat.read_sav(path, usecols=columns, apply_value_formats=True)
     labels = meta.variable_value_labels
     name_map = {"BAGE": "연령 구간", "BINC1": "가구 월소득 구간", "BARA": "거주 지역"}
@@ -53,8 +59,8 @@ def read_trip_data(path):
         block["숙박 박수"] = nights.loc[mask].values
         block["경비 포함 인원수"] = persons.loc[mask].values
         block[TARGET] = cost.loc[mask].values
-        # Survey country fields are in destination order; use the matching block's first visit country.
-        country_col = f"해외_방문국가{idx}"
+        # Use the country attached to this specific trip block, not the respondent-wide country list.
+        country_col = f"O_TRA{idx}_1_Code"
         country = raw.loc[mask, country_col].astype("object").values
         block["방문 국가"] = country
         for source, output in name_map.items():
@@ -76,7 +82,10 @@ def make_pipeline(estimator):
 
 def main():
     if not DATA_PATH.exists():
-        raise FileNotFoundError(f"원자료 SAV 파일을 찾지 못했습니다: {DATA_PATH}\nTRAVEL_SAV_PATH 환경 변수로 실제 파일 경로를 지정할 수 있습니다.")
+        raise FileNotFoundError(
+            f"원자료 SAV 파일을 찾지 못했습니다: {DATA_PATH}\n"
+            "SAV 파일을 data/raw 폴더에 넣거나 TRAVEL_SAV_PATH 환경 변수로 경로를 지정하세요."
+        )
     df = read_trip_data(str(DATA_PATH))
     if len(df) < 20:
         raise ValueError("학습할 유효 여행 사례가 너무 적습니다.")
@@ -91,17 +100,51 @@ def main():
         "평균 기준 예측기": DummyRegressor(strategy="mean"),
         "선형 회귀": LinearRegression(),
         "의사결정나무": DecisionTreeRegressor(max_depth=8, random_state=42),
-        "랜덤 포레스트": RandomForestRegressor(n_estimators=300, min_samples_leaf=2, random_state=42, n_jobs=-1),
     }
-    results = []
+    cv = GroupKFold(n_splits=4)
+    cv_results = []
+    fitted = {}
     for name, estimator in candidates.items():
         model = make_pipeline(estimator)
+        scores = cross_val_score(model, X_train, y_train, groups=groups.iloc[train_idx], cv=cv,
+                                 scoring="neg_mean_absolute_error", n_jobs=-1)
+        cv_results.append({"model": name, "cv_mae_won": float(-scores.mean()),
+                           "cv_mae_std_won": float(scores.std())})
         model.fit(X_train, y_train)
+        fitted[name] = model
+
+    forest = make_pipeline(RandomForestRegressor(random_state=42, n_jobs=1))
+    search = RandomizedSearchCV(
+        forest,
+        param_distributions={
+            "model__n_estimators": [150, 250, 400],
+            "model__max_depth": [None, 8, 12, 16, 24],
+            "model__min_samples_leaf": [1, 2, 3, 5, 8],
+            "model__min_samples_split": [2, 5, 10],
+            "model__max_features": [0.6, 0.8, 1.0],
+        },
+        n_iter=12,
+        scoring="neg_mean_absolute_error",
+        cv=cv,
+        random_state=42,
+        n_jobs=-1,
+        refit=True,
+    )
+    search.fit(X_train, y_train, groups=groups.iloc[train_idx])
+    fitted["튜닝 랜덤 포레스트"] = search.best_estimator_
+    cv_results.append({"model": "튜닝 랜덤 포레스트", "cv_mae_won": float(-search.best_score_),
+                       "cv_mae_std_won": float(search.cv_results_["std_test_score"][search.best_index_])})
+
+    results = []
+    for name, model in fitted.items():
         pred = model.predict(X_test)
         results.append({"model": name, "mae_won": float(mean_absolute_error(y_test, pred)),
                         "rmse_won": float(mean_squared_error(y_test, pred) ** 0.5), "r2": float(r2_score(y_test, pred))})
-    best = min(results, key=lambda row: row["mae_won"])
-    final_model = make_pipeline(candidates[best["model"]])
+    # Select on grouped cross-validation within the training data; reserve the test set for final evaluation.
+    best = min(cv_results, key=lambda row: row["cv_mae_won"])
+    best_name = best["model"]
+    estimator = search.best_estimator_.named_steps["model"] if best_name == "튜닝 랜덤 포레스트" else candidates[best_name]
+    final_model = make_pipeline(estimator)
     final_model.fit(X, y)
     MODEL_DIR.mkdir(exist_ok=True)
     joblib.dump(final_model, MODEL_PATH)
@@ -110,9 +153,10 @@ def main():
               "excluded_from_features": ["응답자 ID", "성별", "개별 응답 내용"], "target": TARGET,
               "split": {"method": "GroupShuffleSplit by respondent", "test_size": 0.2, "random_state": 42,
                         "train_rows": int(len(train_idx)), "test_rows": int(len(test_idx))},
-              "selected_model": best["model"], "metrics": results,
+              "model_selection": {"method": "lowest grouped 4-fold CV MAE on training split", "results": cv_results},
+              "selected_model": best_name, "best_random_forest_params": search.best_params_, "metrics": results,
               "saved_pipeline": str(MODEL_PATH.relative_to(ROOT)),
-              "note": "One held-out group split; survey weights are not applied. Results are estimates, not causal effects."}
+              "note": "Held-out respondents are used once for final evaluation; survey weights are not applied. Results are estimates, not causal effects."}
     METRICS_PATH.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps(report, ensure_ascii=False, indent=2))
 

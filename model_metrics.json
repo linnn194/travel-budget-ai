@@ -1,7 +1,7 @@
 {
   "dataset": "2025 국민여행조사 원자료(해외여행)",
-  "valid_trip_rows": 2296,
-  "unique_survey_respondents": 2295,
+  "valid_trip_rows": 2345,
+  "unique_survey_respondents": 2344,
   "features": [
     "숙박 박수",
     "경비 포함 인원수",
@@ -20,36 +20,68 @@
     "method": "GroupShuffleSplit by respondent",
     "test_size": 0.2,
     "random_state": 42,
-    "train_rows": 1836,
-    "test_rows": 460
+    "train_rows": 1876,
+    "test_rows": 469
   },
-  "selected_model": "랜덤 포레스트",
+  "model_selection": {
+    "method": "lowest grouped 4-fold CV MAE on training split",
+    "results": [
+      {
+        "model": "평균 기준 예측기",
+        "cv_mae_won": 560128.0241073039,
+        "cv_mae_std_won": 14720.559096107585
+      },
+      {
+        "model": "선형 회귀",
+        "cv_mae_won": 402215.03494579706,
+        "cv_mae_std_won": 20601.52383595857
+      },
+      {
+        "model": "의사결정나무",
+        "cv_mae_won": 439183.67383967113,
+        "cv_mae_std_won": 9147.318696248141
+      },
+      {
+        "model": "튜닝 랜덤 포레스트",
+        "cv_mae_won": 387128.5849013286,
+        "cv_mae_std_won": 23145.31251217108
+      }
+    ]
+  },
+  "selected_model": "튜닝 랜덤 포레스트",
+  "best_random_forest_params": {
+    "model__n_estimators": 250,
+    "model__min_samples_split": 2,
+    "model__min_samples_leaf": 1,
+    "model__max_features": 0.6,
+    "model__max_depth": 24
+  },
   "metrics": [
     {
       "model": "평균 기준 예측기",
-      "mae_won": 614448.239478545,
-      "rmse_won": 1068632.5211055027,
-      "r2": -0.005140454230363689
+      "mae_won": 543995.9325505431,
+      "rmse_won": 825504.8152233876,
+      "r2": -4.75477785655265e-06
     },
     {
       "model": "선형 회귀",
-      "mae_won": 453752.46514405386,
-      "rmse_won": 733267.8357322781,
-      "r2": 0.5267449575999859
+      "mae_won": 425881.214030257,
+      "rmse_won": 621431.9806578619,
+      "r2": 0.43330413692588976
     },
     {
       "model": "의사결정나무",
-      "mae_won": 479171.7093517591,
-      "rmse_won": 772781.3431546404,
-      "r2": 0.4743662577146004
+      "mae_won": 453784.91069853486,
+      "rmse_won": 694923.4202424582,
+      "r2": 0.2913419250037276
     },
     {
-      "model": "랜덤 포레스트",
-      "mae_won": 441782.2564327957,
-      "rmse_won": 706810.1723121583,
-      "r2": 0.5602806659935047
+      "model": "튜닝 랜덤 포레스트",
+      "mae_won": 426390.5193507103,
+      "rmse_won": 634050.9577282207,
+      "r2": 0.41005548316805107
     }
   ],
   "saved_pipeline": "models/travel_cost_pipeline.joblib",
-  "note": "One held-out group split; survey weights are not applied. Results are estimates, not causal effects."
+  "note": "Held-out respondents are used once for final evaluation; survey weights are not applied. Results are estimates, not causal effects."
 }

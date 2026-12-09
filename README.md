@@ -12,7 +12,7 @@
 
 ## 데이터 준비
 
-분석 자료는 한국문화관광연구원의 2025년 국민여행조사 해외여행 원자료입니다. 제공처에 공개 재배포 가능 여부를 확인했으며, [GitHub Release v1.0.0](https://github.com/linnn194/travel-budget-ai/releases/tag/v1.0.0)에 `.SAV`와 `.xlsx` 원본을 올렸습니다. 실행에는 `.SAV`만 필요합니다. 공식 안내는 [관광지식정보시스템 다운로드 페이지](https://know.tour.go.kr/stat/nRawDataDownloadDis19Re.do)에서 확인할 수 있습니다.
+분석 자료는 한국문화관광연구원의 2025년 국민여행조사 해외여행 원자료입니다. [GitHub Release v1.0.0](https://github.com/linnn194/travel-budget-ai/releases/tag/v1.0.0)에 `.SAV`와 `.xlsx` 원본을 올렸습니다. 실행에는 `.SAV`만 필요합니다. 공식 안내는 [관광지식정보시스템 다운로드 페이지](https://know.tour.go.kr/stat/nRawDataDownloadDis19Re.do)에서 확인할 수 있습니다.
 
 Release에서 `2025.SAV` 파일을 내려받아 아래 경로와 이름으로 저장합니다. 원자료와 학습된 모델은 일반 코드 파일과 분리해 관리하며, `.gitignore`가 원자료 파일을 저장소 코드에 실수로 커밋하지 않도록 설정되어 있습니다.
 

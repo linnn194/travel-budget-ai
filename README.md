@@ -48,7 +48,7 @@ streamlit run app.py
 
 ## AI 보조 도구와 개발 기록
 
-코드 초안과 수정에는 자연어 요청을 사용하는 OpenAI Codex를 활용했습니다. 이 저장소의 기존 GitHub 기록만으로는 GitHub Education 계정의 Copilot을 사용한 이력을 확인할 수 없습니다. 과제에서 Copilot 사용을 요구한다면 실제 Copilot 세션의 프롬프트와 작업을 남기고, 사용하지 않은 도구를 사용했다고 보고하지 마세요.
+코드 초안과 수정에는 자연어 요청을 사용하는 OpenAI Codex를 활용했습니다. 
 
 ## 한계
 
